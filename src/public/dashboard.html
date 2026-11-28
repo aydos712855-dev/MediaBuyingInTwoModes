@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MediaBuy Analytics</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:#f8f9fb; --surface:#fff; --border:#e4e7ee; --fg:#111827; --muted:#6b7280;
+  --accent:#4f6ef7; --accent-soft:#eef1fe; --good:#22c55e; --warn:#f59e0b; --danger:#ef4444;
+  --radius:12px; color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#0f1117; --surface:#1a1d27; --border:#2a2d3e; --fg:#e8eaf0; --muted:#8b90a4;
+    --accent:#667ef8; --accent-soft:#1e2240; --good:#34d399; --warn:#fbbf24; --danger:#f87171; color-scheme:dark; }
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--fg);min-height:100vh;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;background:var(--surface);border-bottom:1px solid var(--border);
+  padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:56px;gap:16px}
+.topbar-logo{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:1.1rem;color:var(--accent);letter-spacing:-.02em}
+.topbar-status{font-size:.78rem;color:var(--muted)}
+.topbar-status .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--good);margin-right:5px}
+.selector-bar{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.selector-label{font-size:.8rem;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.07em}
+.campaign-btn{padding:6px 14px;border-radius:20px;border:1.5px solid var(--border);background:transparent;
+  color:var(--fg);cursor:pointer;font-size:.85rem;font-family:inherit;transition:all .15s}
+.campaign-btn.active{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.campaign-btn:hover:not(.active){border-color:var(--accent);color:var(--accent)}
+main{flex:1;padding:24px;display:flex;flex-direction:column;gap:24px}
+.kpi-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px}
+.kpi-label{font-size:.75rem;font-weight:500;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin-bottom:6px}
+.kpi-value{font-family:'Space Grotesk',sans-serif;font-size:1.9rem;font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums;line-height:1}
+.kpi-sub{font-size:.75rem;color:var(--muted);margin-top:4px}
+.kpi-value.accent{color:var(--accent)} .kpi-value.good{color:var(--good)}
+.charts-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px}
+.card-title{font-family:'Space Grotesk',sans-serif;font-size:.9rem;font-weight:600;margin-bottom:16px;color:var(--fg)}
+.chart-wrap{position:relative;height:220px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th{text-align:left;padding:8px 12px;color:var(--muted);font-weight:500;font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;border-bottom:1px solid var(--border)}
+td{padding:10px 12px;border-bottom:1px solid var(--border);font-variant-numeric:tabular-nums}
+tr:last-child td{border-bottom:none} tr:hover td{background:var(--accent-soft)}
+.geo-list{display:flex;flex-direction:column;gap:8px}
+.geo-row{display:flex;align-items:center;gap:10px;font-size:.85rem}
+.geo-country{width:36px;font-weight:600}
+.geo-bar-wrap{flex:1;height:8px;background:var(--border);border-radius:99px;overflow:hidden}
+.geo-bar{height:100%;background:var(--accent);border-radius:99px;transition:width .6s}
+.geo-num{width:70px;text-align:right;color:var(--muted);font-size:.78rem;font-variant-numeric:tabular-nums}
+.state-msg{text-align:center;padding:60px 20px;color:var(--muted);font-size:.9rem}
+.spinner{display:inline-block;width:28px;height:28px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite;margin-bottom:10px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:600}
+.badge-active{background:#d1fae5;color:#065f46} .badge-paused{background:#fef3c7;color:#92400e}
+@media(max-width:600px){.charts-grid{grid-template-columns:1fr} .card[style*="span 2"]{grid-column:span 1}}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <span class="topbar-logo">MediaBuy</span>
+  <span class="topbar-status"><span class="dot"></span>localhost:3000</span>
+</div>
+
+<div class="selector-bar" id="campaign-selector">
+  <span class="selector-label">Campaign</span>
+  <span style="font-size:.85rem;color:var(--muted)">Загрузка…</span>
+</div>
+
+<main id="main">
+  <div class="state-msg"><div class="spinner"></div><br>Загрузка кампаний…</div>
+</main>
+
+<script>
+let campaigns = [], activeCampaignId = null, dailyChart = null, eventChart = null;
+
+async function fetchJSON(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(r.statusText);
+  return r.json();
+}
+
+async function init() {
+  try {
+    campaigns = await fetchJSON('/api/campaigns');
+    renderSelector();
+    if (campaigns.length) selectCampaign(campaigns[0]._id);
+  } catch(e) {
+    document.getElementById('main').innerHTML = `<p style="padding:40px;color:var(--danger)">Ошибка: ${e.message}</p>`;
+  }
+}
+
+function renderSelector() {
+  const bar = document.getElementById('campaign-selector');
+  bar.innerHTML = `<span class="selector-label">Кампания</span>` +
+    campaigns.map(c => `<button class="campaign-btn" data-id="${c._id}">${c.name}</button>`).join('');
+  bar.querySelectorAll('.campaign-btn').forEach(b => b.addEventListener('click', () => selectCampaign(b.dataset.id)));
+}
+
+async function selectCampaign(id) {
+  activeCampaignId = id;
+  document.querySelectorAll('.campaign-btn').forEach(b => b.classList.toggle('active', b.dataset.id === id));
+  document.getElementById('main').innerHTML = `<div class="state-msg"><div class="spinner"></div><br>Загрузка аналитики…</div>`;
+  try {
+    const [stats, placements, geo] = await Promise.all([
+      fetchJSON(`/api/analytics/campaigns/${id}/stats`),
+      fetchJSON(`/api/analytics/campaigns/${id}/placements`),
+      fetchJSON(`/api/analytics/campaigns/${id}/geo`),
+    ]);
+    renderDashboard(campaigns.find(c => c._id === id), stats, placements, geo);
+  } catch(e) {
+    document.getElementById('main').innerHTML = `<p style="padding:20px;color:var(--danger)">Ошибка: ${e.message}</p>`;
+  }
+}
+
+function renderDashboard(campaign, stats, placements, geo) {
+  const totalImpressions = stats.reduce((s,r) => s + Number(r.impressions), 0);
+  const totalClicks      = stats.reduce((s,r) => s + Number(r.clicks), 0);
+  const totalConversions = stats.reduce((s,r) => s + Number(r.conversions), 0);
+  const totalCost        = stats.reduce((s,r) => s + Number(r.total_cost), 0);
+  const ctr = totalImpressions ? (totalClicks / totalImpressions * 100).toFixed(2) : '0.00';
+  const pct = campaign.budget > 0 ? Math.min(100,(campaign.spent / campaign.budget * 100)).toFixed(1) : 0;
+  const statusMap = { active: 'Активна', paused: 'Пауза', draft: 'Черновик', completed: 'Завершена' };
+  const badge = campaign.status === 'active'
+    ? `<span class="badge badge-active">Активна</span>`
+    : `<span class="badge badge-paused">${statusMap[campaign.status] || campaign.status}</span>`;
+
+  document.getElementById('main').innerHTML = `
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <h1 style="font-family:'Space Grotesk',sans-serif;font-size:1.3rem;font-weight:700;">${campaign.name}</h1>
+      ${badge}
+      <span style="font-size:.8rem;color:var(--muted);margin-left:auto;">
+        Ставка: <b>${campaign.bidType.toUpperCase()} $${campaign.bidAmount}</b> &nbsp;·&nbsp; Бюджет: <b>$${campaign.budget.toLocaleString('ru-RU')}</b>
+      </span>
+    </div>
+    <div class="kpi-row">
+      <div class="kpi"><div class="kpi-label">Показы</div><div class="kpi-value accent">${fmt(totalImpressions)}</div></div>
+      <div class="kpi"><div class="kpi-label">Клики</div><div class="kpi-value">${fmt(totalClicks)}</div></div>
+      <div class="kpi"><div class="kpi-label">Конверсии</div><div class="kpi-value">${fmt(totalConversions)}</div></div>
+      <div class="kpi"><div class="kpi-label">CTR</div><div class="kpi-value good">${ctr}%</div></div>
+      <div class="kpi"><div class="kpi-label">Расходы</div><div class="kpi-value">$${totalCost.toFixed(2)}</div><div class="kpi-sub">${pct}% от бюджета</div></div>
+    </div>
+    <div class="charts-grid">
+      <div class="card" style="grid-column:span 2">
+        <div class="card-title">События по дням</div>
+        <div class="chart-wrap"><canvas id="daily-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Типы событий</div>
+        <div class="chart-wrap"><canvas id="event-chart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">География (показы)</div>
+        <div id="geo-container"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Топ площадок</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Площадка</th><th>Показы</th><th>Клики</th><th>CTR</th><th>Расходы</th></tr></thead>
+          <tbody id="pl-tbody"></tbody>
+        </table>
+      </div>
+    </div>`;
+
+  const cs = getComputedStyle(document.documentElement);
+  const accent = cs.getPropertyValue('--accent').trim();
+  const good   = cs.getPropertyValue('--good').trim();
+  const warn   = cs.getPropertyValue('--warn').trim();
+  Chart.defaults.color = cs.getPropertyValue('--muted').trim();
+  Chart.defaults.borderColor = cs.getPropertyValue('--border').trim();
+
+  if (dailyChart) dailyChart.destroy();
+  dailyChart = new Chart(document.getElementById('daily-chart'), {
+    type: 'bar',
+    data: {
+      labels: stats.map(r => r.date),
+      datasets: [
+        { label:'Показы',     data: stats.map(r=>+r.impressions), backgroundColor: accent+'88', borderColor: accent, borderWidth:1.5, yAxisID:'y' },
+        { label:'Клики',      data: stats.map(r=>+r.clicks),      backgroundColor: good+'88',   borderColor: good,   borderWidth:1.5, yAxisID:'y2', type:'line', tension:.35, pointRadius:3 },
+        { label:'Конверсии',  data: stats.map(r=>+r.conversions), backgroundColor: warn+'88',   borderColor: warn,   borderWidth:1.5, yAxisID:'y2', type:'line', tension:.35, pointRadius:3 },
+      ],
+    },
+    options: { responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ position:'top', labels:{ boxWidth:12, padding:16 } } },
+      scales: { y:{ position:'left', ticks:{maxTicksLimit:5} }, y2:{ position:'right', grid:{drawOnChartArea:false}, ticks:{maxTicksLimit:5} }, x:{ticks:{maxTicksLimit:10}} } },
+  });
+
+  if (eventChart) eventChart.destroy();
+  eventChart = new Chart(document.getElementById('event-chart'), {
+    type: 'doughnut',
+    data: { labels:['Показы','Клики','Конверсии'], datasets:[{ data:[totalImpressions,totalClicks,totalConversions], backgroundColor:[accent,good,warn], borderWidth:2 }] },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{ legend:{ position:'bottom' } }, cutout:'62%' },
+  });
+
+  const maxImp = Math.max(1, ...geo.map(r=>+r.impressions));
+  document.getElementById('geo-container').innerHTML = `<div class="geo-list">${
+    geo.map(r=>`<div class="geo-row">
+      <span class="geo-country">${r.country||'??'}</span>
+      <div class="geo-bar-wrap"><div class="geo-bar" style="width:${(+r.impressions/maxImp*100).toFixed(1)}%"></div></div>
+      <span class="geo-num">${fmt(+r.impressions)}</span>
+    </div>`).join('')
+  }</div>`;
+
+  document.getElementById('pl-tbody').innerHTML = placements.map((p,i)=>{
+    const pCtr = p.impressions>0 ? (p.clicks/p.impressions*100).toFixed(2) : '0.00';
+    return `<tr>
+      <td style="color:var(--muted)">${i+1}</td>
+      <td style="font-size:.78rem;color:var(--muted);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${p.placement_id}</td>
+      <td>${fmt(+p.impressions)}</td><td>${fmt(+p.clicks)}</td>
+      <td><span style="color:var(--good);font-weight:600">${pCtr}%</span></td>
+      <td>$${(+p.total_cost).toFixed(4)}</td>
+    </tr>`;
+  }).join('') || `<tr><td colspan="6" style="color:var(--muted);text-align:center;padding:20px">Нет данных — выполните <code>npm run seed</code></td></tr>`;
+}
+
+function fmt(n){ if(n>=1e6) return (n/1e6).toFixed(1)+'M'; if(n>=1e3) return (n/1e3).toFixed(1)+'K'; return String(n); }
+
+init();
+</script>
+</body>
+</html>
